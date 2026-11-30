@@ -1,0 +1,25 @@
+# Change the vault path below to your notes folder, then:
+#   docker compose run --rm engram setup --vault /vault
+#   docker compose up -d
+#   docker compose logs -f
+#
+# AI filing with Ollama on this same machine (outside the container): in setup choose ollama, with the address
+# http://host.docker.internal:11434. On Linux, make Ollama listen beyond localhost, e.g. with
+# `sudo systemctl edit ollama` and Environment="OLLAMA_HOST=0.0.0.0" (Docker Desktop on a Mac needs nothing more).
+# Undo the last filing run: docker compose run --rm engram undo
+services:
+  engram:
+    build: .
+    restart: unless-stopped
+    environment:
+      - TZ=Etc/UTC  # your time zone, such as Europe/Berlin: journal times, the morning summary and filing follow it
+    extra_hosts:
+      - "host.docker.internal:host-gateway"  # lets Linux reach Ollama on the host as on a Mac
+    volumes:
+      - engram-config:/config
+      - engram-cache:/cache
+      - /path/to/your/vault:/vault  # your notes; the container runs as uid 1000, which needs write access
+
+volumes:
+  engram-config:
+  engram-cache:

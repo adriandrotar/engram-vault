@@ -1,0 +1,45 @@
+name: checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.11", "3.14"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Engines (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg tesseract-ocr
+      - name: Engines (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ffmpeg tesseract
+      - run: pip install -e ".[dev,claude]"
+      - run: ruff check .
+      - run: mypy
+      - run: pytest -q -rs
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t engram .
+      - run: docker run --rm engram --version
+      - name: The container keeps the time zone it's given (journal times, the morning summary)
+        run: |
+          docker run --rm -e TZ=Asia/Kolkata --entrypoint python engram -c \
+            "import datetime; assert datetime.datetime.now().astimezone().strftime('%z') == '+0530'"

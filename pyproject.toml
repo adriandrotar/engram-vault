@@ -1,0 +1,70 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "engram-vault"
+version = "0.1.0"
+description = "Send anything to your own Telegram bot and it lands in your notes vault as a tidy note."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Adrian Drotar" }]
+requires-python = ">=3.11"
+keywords = ["telegram", "obsidian", "notes", "inbox", "markdown", "capture"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Operating System :: MacOS",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Topic :: Text Processing :: Markup :: Markdown",
+  "Topic :: Utilities",
+]
+# trafilatura: an article's readable text. yt-dlp: YouTube titles and captions (no video downloads).
+# Apple's Vision reads the text in images on a Mac, through PyObjC; it exists only on macOS.
+dependencies = [
+  "trafilatura>=2.0",
+  "yt-dlp>=2025.1.1",
+  "pyobjc-framework-Vision>=11; sys_platform == 'darwin'",
+]
+
+[project.optional-dependencies]
+# Linux: voice notes to text (a Mac uses whisper.cpp from Homebrew).
+speech = ["faster-whisper>=1.1"]
+# AI filing with Claude, through Anthropic's official SDK (OpenAI-compatible APIs and Ollama need nothing extra).
+claude = ["anthropic>=2.14"]
+dev = ["pytest==9.2.0", "ruff==0.17.6", "mypy==2.4.1"]
+
+[project.scripts]
+engram = "engram.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/adriandrotar/engram-vault"
+
+[tool.setuptools.packages.find]
+include = ["engram*"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["F", "E", "W", "I", "B", "UP", "SIM", "N", "A"]
+
+[tool.mypy]
+strict = true
+files = ["engram", "tests"]
+
+[[tool.mypy.overrides]]
+# Apple's frameworks through PyObjC and the optional Linux speech engine ship no type information.
+module = ["Vision", "Foundation", "faster_whisper", "numpy", "ctranslate2", "trafilatura", "trafilatura.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = ["tests.*"]
+disallow_untyped_decorators = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+filterwarnings = ["ignore:SOCKS support in urllib3"]

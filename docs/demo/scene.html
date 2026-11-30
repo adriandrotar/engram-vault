@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- The README demo: a phone chat with the bot on the left, the vault on the right. render.sh films it frame by
+     frame: render(t) draws the scene at t milliseconds, the same picture every time. Open it in a browser to watch it
+     play. Query: ?fonts=<folder with the three woff2 files>  &grain=0 to leave out the film grain. -->
+<style>
+  :root { --bg: #06222e; --ink: #e8f4f3; --soft: rgba(232,244,243,.62); --faint: rgba(232,244,243,.38);
+          --line: rgba(232,244,243,.2); --corner: rgba(232,244,243,.55); --accent: #36e0c8; --leak: #e8906a }
+  html, body { margin: 0; width: 960px; height: 540px; overflow: hidden; background: var(--bg) }
+  body { position: relative; color: var(--ink); font-family: "Instrument Sans", sans-serif; font-weight: 500;
+         -webkit-font-smoothing: antialiased }
+  .abs { position: absolute }
+  .mono { font-family: "JetBrains Mono", monospace; font-weight: 500 }
+  .leak { position: absolute; border-radius: 50%; background: var(--leak); opacity: .32; mix-blend-mode: screen; filter: blur(110px) }
+  .leak2 { position: absolute; border-radius: 50%; background: var(--accent); opacity: .12; filter: blur(110px) }
+
+  /* film frame: corner marks and slate labels */
+  .c { position: absolute; width: 22px; height: 22px; border: 0 solid var(--corner) }
+  .tl { top: 16px; left: 16px; border-top-width: 1.5px; border-left-width: 1.5px }
+  .tr { top: 16px; right: 16px; border-top-width: 1.5px; border-right-width: 1.5px }
+  .bl { bottom: 16px; left: 16px; border-bottom-width: 1.5px; border-left-width: 1.5px }
+  .br { bottom: 16px; right: 16px; border-bottom-width: 1.5px; border-right-width: 1.5px }
+  .ro { position: absolute; font-size: 12px; letter-spacing: .18em; color: var(--soft); white-space: nowrap }
+  .ro b { color: var(--ink); font-weight: 500 }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 8px; vertical-align: 1px }
+
+  /* the phone */
+  .phone { left: 44px; top: 50px; width: 272px; height: 456px; border: 1.5px solid rgba(232,244,243,.32);
+           border-radius: 34px; background: rgba(4,24,33,.72); overflow: hidden; box-sizing: border-box }
+  .phead { position: absolute; left: 0; right: 0; top: 0; height: 58px; border-bottom: 1px solid var(--line);
+           display: flex; align-items: center; gap: 10px; padding: 12px 18px 0; box-sizing: border-box }
+  .avatar { width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--soft); display: grid; place-items: center;
+            font-family: "Jost", sans-serif; font-weight: 300; font-size: 15px; box-sizing: border-box }
+  .who { line-height: 1.15 } .who div:first-child { font-size: 14px } .who div:last-child { font-size: 12px; color: var(--soft) }
+  .msgs { position: absolute; left: 0; right: 0; top: 58px; bottom: 56px; display: flex; flex-direction: column;
+          justify-content: flex-end; padding: 0 12px 6px; overflow: hidden; box-sizing: border-box }
+  .wrap { overflow: hidden; flex: none }
+  .b { max-width: 206px; padding: 7px 11px 8px; border-radius: 15px; font-size: 13.5px; line-height: 1.36; margin-top: 7px;
+       overflow-wrap: anywhere; box-sizing: border-box }
+  .me { margin-left: auto; background: rgba(54,224,200,.17); border: 1px solid rgba(54,224,200,.38); border-bottom-right-radius: 5px }
+  .bot { margin-right: auto; background: rgba(232,244,243,.055); border: 1px solid var(--line); border-bottom-left-radius: 5px }
+  .bot b { font-weight: 500; color: #fff }
+  .b.wide { max-width: 236px; white-space: nowrap }
+  .link { text-decoration: underline; text-decoration-color: var(--faint); text-underline-offset: 2px }
+  .wave { display: flex; align-items: center; gap: 2px; height: 22px }
+  .wave i { width: 2.5px; border-radius: 2px; background: var(--ink); opacity: .8 }
+  .voice { display: flex; align-items: center; gap: 9px }
+  .play { width: 0; height: 0; border-left: 9px solid var(--ink); border-top: 6px solid transparent; border-bottom: 6px solid transparent; margin-left: 2px }
+  .dur { font-size: 12px; color: var(--soft) }
+  .compose { position: absolute; left: 12px; right: 12px; bottom: 14px; height: 34px; border-radius: 17px;
+             border: 1px solid var(--line); display: flex; align-items: center; padding: 0 13px; font-size: 13px;
+             box-sizing: border-box; gap: 8px; white-space: nowrap; overflow: hidden }
+  .compose .ph { color: var(--faint) }
+  .caret { display: inline-block; width: 1.5px; height: 15px; background: var(--ink); vertical-align: -3px; margin-left: 1px }
+  .night { position: absolute; left: 0; right: 0; top: 58px; bottom: 0; background: #041821;
+           display: grid; place-items: center; opacity: 0 }
+  .chip { font-size: 12px; letter-spacing: .14em; color: var(--leak); border: 1px solid rgba(232,144,106,.6);
+          border-radius: 999px; padding: 8px 16px; text-align: center; line-height: 1.6; background: #06222e }
+  .chip span { color: var(--soft); letter-spacing: .06em }
+
+  /* the vault */
+  .vault { left: 340px; top: 50px; width: 576px; height: 456px; border: 1.5px solid rgba(232,244,243,.32);
+           border-radius: 14px; background: rgba(4,24,33,.72); overflow: hidden; box-sizing: border-box }
+  .vhead { position: absolute; left: 0; right: 0; top: 0; height: 36px; border-bottom: 1px solid var(--line);
+           display: flex; align-items: center; padding: 0 14px; font-size: 12px; letter-spacing: .08em; color: var(--soft);
+           white-space: nowrap; gap: 14px; box-sizing: border-box }
+  .vhead .lab { letter-spacing: .18em; color: var(--ink); width: 182px; flex: none }
+  .vhead .path { overflow: hidden; text-overflow: ellipsis; letter-spacing: 0 }
+  .tree { position: absolute; left: 0; top: 36px; bottom: 0; width: 214px; border-right: 1px solid var(--line);
+          padding: 10px 0; box-sizing: border-box; font-size: 12px }
+  .row { height: 22px; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+         padding-right: 10px; box-sizing: border-box; color: var(--soft) }
+  .row.dir { color: var(--ink) }
+  .row .t { color: var(--faint) }
+  .note { position: absolute; left: 214px; right: 0; top: 36px; bottom: 0; padding: 16px 22px; box-sizing: border-box; overflow: hidden }
+  .props { font-size: 12px; line-height: 19px; color: var(--soft); margin-bottom: 10px }
+  .props div { display: flex; white-space: nowrap } .props span:first-child { width: 80px; color: var(--faint); flex: none }
+  .props span:last-child { overflow: hidden; text-overflow: ellipsis }
+  .note h2 { font-family: "Jost", sans-serif; font-weight: 300; font-size: 21px; line-height: 1.2; margin: 0 0 10px; letter-spacing: .01em }
+  .note h3 { font-family: "Jost", sans-serif; font-weight: 300; font-size: 15px; margin: 12px 0 6px; color: var(--soft); letter-spacing: .04em }
+  .note p { font-size: 13px; line-height: 1.45; margin: 0 0 9px }
+  .note .q { border-left: 2px solid var(--line); padding-left: 10px; color: var(--soft) }
+  .note .s { color: var(--soft) }
+  .note .wl { font-family: "JetBrains Mono", monospace; font-size: 12px; color: var(--ink); text-decoration: underline;
+              text-decoration-color: var(--faint); text-underline-offset: 2px }
+  .li { font-size: 13px; line-height: 1.45; padding: 3px 6px; margin: 0 -6px 2px; border-radius: 5px; display: flex; gap: 8px }
+  .box { width: 11px; height: 11px; border: 1.3px solid var(--soft); border-radius: 3px; flex: none; margin-top: 3.5px }
+  .box.x { background: var(--soft) }
+  .done { color: var(--faint); text-decoration: line-through }
+  .bul { width: 4px; height: 4px; border-radius: 50%; background: var(--soft); flex: none; margin: 8px 4px 0 3px }
+  .pane { position: absolute; inset: 0; padding: 16px 22px; box-sizing: border-box }
+  .legend { font-size: 12px; letter-spacing: .14em; color: var(--soft) }
+  .legend i { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin: 0 7px 0 22px; vertical-align: 0 }
+  .legend i:first-child { margin-left: 0 }
+  canvas { position: absolute; inset: 0; width: 960px; height: 540px; mix-blend-mode: overlay; opacity: .08; pointer-events: none }
+</style>
+</head>
+<body>
+<div class="leak" style="width:560px;height:300px;left:-210px;top:-150px"></div>
+<div class="leak2" style="width:480px;height:240px;right:-160px;bottom:-130px"></div>
+<span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
+<span class="ro mono" style="left:46px;top:24px"><span class="dot"></span><b>ENGRAM</b></span>
+<span class="ro mono" style="right:46px;top:24px">PHONE → VAULT</span>
+<span class="ro mono" id="tc" style="left:46px;bottom:21px">00:00:00:00</span>
+<span class="ro mono legend" style="right:46px;bottom:21px" id="legend"></span>
+
+<div class="phone abs">
+  <div class="phead"><div class="avatar">E</div><div class="who"><div>Engram</div><div>your bot, in Telegram</div></div></div>
+  <div class="msgs" id="msgs"></div>
+  <div class="compose" id="compose"></div>
+  <div class="night" id="night"><div class="chip mono">03:00 · NIGHTLY FILING<br><span>the model files the inbox</span></div></div>
+</div>
+
+<div class="vault abs">
+  <div class="vhead mono"><span class="lab">YOUR VAULT</span><span class="path" id="path"></span></div>
+  <div class="tree mono" id="tree"></div>
+  <div class="note" id="note"></div>
+</div>
+<canvas id="grain" width="1920" height="1080"></canvas>
+
+<script>
+const q = new URLSearchParams(location.search);
+const fonts = q.get("fonts");
+if (fonts) {
+  const css = document.createElement("style");
+  css.textContent = `
+    @font-face { font-family: "Instrument Sans"; font-weight: 500; src: url("${fonts}/instrument-sans-500.woff2") format("woff2") }
+    @font-face { font-family: "JetBrains Mono"; font-weight: 400 500; src: url("${fonts}/jetbrains-mono.woff2") format("woff2") }
+    @font-face { font-family: "Jost"; font-weight: 300; src: url("${fonts}/jost-300.woff2") format("woff2") }`;
+  document.head.appendChild(css);
+}
+
+const DURATION = 15000;           // ms; the loop
+const ACCENT = "54,224,200", LEAK = "232,144,106";
+const $ = id => document.getElementById(id);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const ease = p => 1 - Math.pow(1 - clamp(p), 3);
+const prog = (t, start, ms) => clamp((t - start) / ms);
+
+// ---------- the script: every time is in ms ----------
+const THOUGHT = "ask why the Moon drifts away";
+const LINK = "https://youtu.be/q7Lm2vR0xKc";
+const TODO = "todo: book the planetarium tickets";
+const SAID = "Saturday looks clear: take the tripod up the hill for Orion.";
+const T = {
+  type1: 300, send1: 1350, reply1: 1900,
+  rec2: 3100, send2: 4200, reply2: 4900,
+  type3: 6200, send3: 7100, reply3: 7800,
+  type4: 9200, send4: 10400, reply4: 10950,
+  night: 12200, filed: 12750, out: 14550,
+};
+const TYPE_MS = 32;                // per character
+
+const waveBars = [5,9,14,8,17,12,6,15,19,11,7,13,18,9,5,12,16,10,6,14,8,11,4];
+const wave = `<div class="voice"><div class="play"></div><div class="wave">${waveBars.map(h => `<i style="height:${h}px"></i>`).join("")}</div><span class="dur">0:04</span></div>`;
+const MESSAGES = [
+  { at: T.send1, cls: "me", html: THOUGHT },
+  { at: T.reply1, cls: "bot", html: `💭 Thought saved: “${THOUGHT}”` },
+  { at: T.send2, cls: "me", html: wave },
+  { at: T.reply2, cls: "bot", html: `🎙 Voice note saved: “${SAID}”` },
+  { at: T.send3, cls: "me wide", html: `<span class="link">${LINK}</span>` },
+  { at: T.reply3, cls: "bot", html: `▶️ Video saved: <b>How Voyager still talks to Earth</b> · 2 min · captions saved` },
+  { at: T.send4, cls: "me", html: TODO },
+  { at: T.reply4, cls: "bot", html: `✓ Todo → Tasks: “book the planetarium tickets”` },
+];
+
+// The vault's files: shown from `at` (new = accent), and gone from `gone`. Indent in levels.
+const F1 = "2026-11-30 081402 ask-why-the-moon-drifts-away.md";
+const F2 = "2026-11-30 081655 saturday-looks-clear-take-the-tripod-up.md";
+const F3 = "2026-11-30 082010 how-voyager-still-talks-to-earth.md";
+const SRC = "2026-11-30 how-voyager-still-talks-to-earth.md";
+const ROWS = [
+  { name: "engram/", dir: 1, lvl: 0 },
+  { name: "attachments/", dir: 1, lvl: 1 },
+  { name: "2026-11-30 voice.oga", lvl: 2, at: T.reply2 },
+  { name: "filed/2026-12/", dir: 1, lvl: 1, at: T.filed, by: "night" },
+  { name: F3, lvl: 2, at: T.filed, by: "night", short: ["082010", "how-voyager-still-talks-to-earth"] },
+  { name: "sources/", dir: 1, lvl: 1 },
+  { name: SRC, lvl: 2, at: T.reply3, short: ["", "how-voyager-still-talks-to-earth"] },
+  { name: "inbox/", dir: 1, lvl: 0 },
+  { name: F1, lvl: 1, at: T.reply1, short: ["081402", "ask-why-the-moon-drifts-away"], open: "n1" },
+  { name: F2, lvl: 1, at: T.reply2, short: ["081655", "saturday-looks-clear-take-the-tripod-up"], open: "n2" },
+  { name: F3, lvl: 1, at: T.reply3, gone: T.filed, short: ["082010", "how-voyager-still-talks-to-earth"], open: "n3" },
+  { name: "Reading.md", lvl: 0, open: "reading", touched: T.filed, by: "night" },
+  { name: "Tasks.md", lvl: 0, open: "tasks", touched: T.reply4 },
+];
+
+const props = rows => `<div class="props mono">${rows.map(([k, v]) => `<div><span>${k}</span><span>${v}</span></div>`).join("")}</div>`;
+const wl = path => `<span class="wl">[[${path}]]</span>`;
+const NOTES = {
+  n1: { path: "inbox/" + F1, html: props([["kind", "thought"], ["captured", "2026-11-30T08:14:02+00:00"], ["via", "engram"]])
+        + `<h2>${THOUGHT}</h2><p>${THOUGHT}</p>` },
+  n2: { path: "inbox/" + F2, html: props([["kind", "voice"], ["captured", "2026-11-30T08:16:55+00:00"], ["language", "en"], ["via", "engram"]])
+        + `<h2>${SAID}</h2><p>${SAID}</p><p class="s">Saved with it:</p><p>· ${wl("engram/attachments/2026-11-30 voice.oga")}</p>` },
+  n3: { path: "inbox/" + F3, html: props([["kind", "youtube"], ["captured", "2026-11-30T08:20:10+00:00"], ["source", LINK],
+        ["channel", "Deep Field Notes"], ["length", "2 min"], ["captions", "en"], ["via", "engram"]])
+        + `<h2>How Voyager still talks to Earth</h2><p class="s">Deep Field Notes · 2 min</p>`
+        + `<p class="q">Nearly fifty years after launch, Voyager 1 still answers us, on a transmitter weaker than a fridge light…</p>`
+        + `<p class="s">Saved with it:</p><p>· ${wl("engram/sources/" + SRC)}</p>` },
+  tasks: { path: "Tasks.md", lines: [
+        { html: `<span class="box"></span><span>renew the passport</span>` },
+        { html: `<span class="box x"></span><span class="done">return the library books</span>` },
+        { html: `<span class="box"></span><span>book the planetarium tickets</span>`, at: T.reply4, color: ACCENT }],
+        head: "<h2>Tasks</h2>" },
+  reading: { path: "Reading.md", lines: [
+        { html: `<span class="bul"></span><span>Deep Work, on focus</span>` },
+        { html: `<span class="bul"></span><span>The Overview Effect, an essay</span>` },
+        { html: `<span class="bul"></span><span>How Voyager still talks to Earth ${wl("engram/sources/" + SRC)}</span>`, at: T.filed + 250, color: LEAK }],
+        head: "<h2>Reading</h2><h3>To read and watch</h3>" },
+};
+// Which note is open from when.
+const OPEN = [[0, null], [T.reply1 + 100, "n1"], [T.reply2 + 100, "n2"], [T.reply3 + 100, "n3"], [T.reply4 + 100, "tasks"], [T.filed + 150, "reading"]];
+
+// ---------- building ----------
+const msgs = MESSAGES.map(m => {
+  const w = document.createElement("div"); w.className = "wrap";
+  const b = document.createElement("div"); b.className = "b " + m.cls; b.innerHTML = m.html;
+  w.appendChild(b); $("msgs").appendChild(w);
+  return { ...m, w, b, h: 0 };
+});
+const rows = ROWS.map(r => {
+  const e = document.createElement("div"); e.className = "row" + (r.dir ? " dir" : "");
+  e.style.paddingLeft = (14 + r.lvl * 14) + "px";
+  const label = r.short ? (r.short[0] ? `<span class="t">${r.short[0]} </span>` : "") + r.short[1] : r.name.replace(/\.md$/, "");
+  e.innerHTML = (r.dir ? "▾ " : "") + label;
+  $("tree").appendChild(e);
+  return { ...r, e };
+});
+
+// Film grain, seeded so every frame has the same grain (moving grain would only bloat the GIF).
+if (q.get("grain") !== "0") {
+  const cv = $("grain"), cx = cv.getContext("2d"), img = cx.createImageData(cv.width, cv.height);
+  let s = 7;
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < img.data.length; i += 4) { const v = rnd() * 255; img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255; }
+  cx.putImageData(img, 0, 0);
+} else $("grain").remove();
+
+function measure() {
+  for (const m of msgs) { m.w.style.height = "auto"; m.h = m.w.offsetHeight; }
+}
+
+// A highlight that starts strong and settles: 1 → 0 over `ms`, after a short hold.
+const glow = (t, at, ms = 1600) => t < at ? 0 : 1 - clamp((t - at - 500) / ms);
+
+// ---------- rendering ----------
+function render(t) {
+  t = ((t % DURATION) + DURATION) % DURATION;
+  const content = Math.min(ease(prog(t, 0, 300)), 1 - ease(prog(t, T.out, 400)));  // fades in at the start, out at the end
+
+  // chat
+  for (const m of msgs) {
+    const p = ease(prog(t, m.at, 260));
+    m.w.style.height = (m.h * p) + "px";
+    m.b.style.opacity = p * content;
+    m.b.style.transform = `translateY(${(1 - p) * 8}px)`;
+  }
+  const typing = (text, start, send) => t >= start && t < send ? text.slice(0, Math.floor((t - start) / TYPE_MS)) : null;
+  const typed = typing(THOUGHT, T.type1, T.send1) ?? typing(LINK, T.type3, T.send3) ?? typing(TODO, T.type4, T.send4);
+  const recording = t >= T.rec2 && t < T.send2;
+  const caret = Math.floor(t / 500) % 2 === 0 ? `<span class="caret"></span>` : "";
+  if (recording) {
+    const secs = Math.min(4, Math.floor((t - T.rec2) / 250));
+    $("compose").innerHTML = `<span class="dot" style="margin-right:0"></span><span>Recording 0:0${secs}</span><span class="ph" style="margin-left:auto">voice note</span>`;
+  } else if (typed !== null) {
+    // keep the end of a long line in view, as a text field does
+    const shown = typed.length > 31 ? "…" + typed.slice(-30) : typed;
+    $("compose").innerHTML = `<span>${shown}${caret}</span>`;
+  } else {
+    $("compose").innerHTML = `<span class="ph">Message</span>`;
+  }
+  $("compose").style.opacity = 1;
+
+  const night = Math.min(ease(prog(t, T.night, 350)), 1 - ease(prog(t, T.out + 200, 250)));
+  // the chat goes dark first; the pill comes in only on a fully dark screen, so it never sits on text
+  $("night").style.opacity = night;
+  $("night").firstElementChild.style.opacity = Math.min(ease(prog(t, T.night + 350, 250)), 1 - ease(prog(t, T.out, 200)));
+
+  // which note is open: the last one whose time has come
+  let open = null, since = 0;
+  for (const [at, id] of OPEN) if (t >= at) { open = id; since = at; }
+  const selected = r => !!open && r.open === open && (r.gone === undefined || t < r.gone);
+
+  // tree
+  for (const r of rows) {
+    let h = 1;
+    if (r.at !== undefined) h = ease(prog(t, r.at, 300));
+    if (r.gone !== undefined) h = Math.min(h, 1 - ease(prog(t, r.gone, 350)));
+    if (r.at !== undefined) h *= content > 0.001 ? 1 : 0;
+    if (r.at !== undefined && t >= T.out) h = Math.min(h, 1 - ease(prog(t, T.out, 400)));
+    r.e.style.height = (22 * h) + "px";
+    r.e.style.opacity = h;
+    const color = r.by === "night" ? LEAK : ACCENT;
+    let g = 0;
+    if (r.at !== undefined) g = glow(t, r.at);
+    if (r.touched !== undefined) g = Math.max(g, glow(t, r.touched));
+    if (r.gone !== undefined && t >= r.gone) g = 1;          // a note leaving the inbox, in the night's colour
+    const c = r.gone !== undefined && t >= r.gone ? LEAK : color;
+    r.e.style.background = g > 0 ? `rgba(${c},${0.2 * g})` : selected(r) ? `rgba(232,244,243,${0.07 * content})` : "";
+    r.e.style.color = g > 0 ? `rgba(${c},${0.55 + 0.45 * g})` : "";
+  }
+
+  // the open note
+  const note = open && NOTES[open];
+  const key = open + "|" + (note && note.lines ? note.lines.filter(l => l.at === undefined || t >= l.at).length : "");
+  if ($("note").dataset.key !== key) {
+    $("note").dataset.key = key;
+    if (!note) $("note").innerHTML = `<div class="pane"></div>`;
+    else if (note.html) $("note").innerHTML = `<div class="pane">${note.html}</div>`;
+    else $("note").innerHTML = `<div class="pane">${note.head}${note.lines.filter(l => l.at === undefined || t >= l.at)
+        .map((l, i) => `<div class="li" data-i="${i}">${l.html}</div>`).join("")}</div>`;
+  }
+  const pane = $("note").firstElementChild;
+  const fade = ease(prog(t, since, 220));
+  pane.style.opacity = (note ? fade : 1) * (note ? content : 1);
+  pane.style.transform = `translateY(${(1 - fade) * 6}px)`;
+  if (note && note.lines) {
+    note.lines.forEach((l, i) => {
+      const e = pane.querySelector(`[data-i="${i}"]`);
+      if (!e || l.at === undefined) return;
+      const g = glow(t, l.at, 1800), p = ease(prog(t, l.at, 300));
+      e.style.background = `rgba(${l.color},${0.2 * g})`;
+      e.style.color = g > 0 ? `rgba(${l.color},${0.6 + 0.4 * g})` : "";
+      e.style.opacity = p;
+    });
+  }
+  $("path").textContent = note ? note.path : "";
+  $("path").style.opacity = note ? content : 1;
+
+  // slate: timecode and the legend for the two colours
+  const f = Math.floor(t / 40);
+  const pad = n => String(n).padStart(2, "0");
+  $("tc").textContent = `00:00:${pad(Math.floor(f / 25))}:${pad(f % 25)}`;
+  $("legend").innerHTML = `<i style="background:#36e0c8"></i>JUST CAPTURED<i style="background:#e8906a"></i>FILED OVERNIGHT`;
+}
+
+window.DURATION = DURATION;
+window.render = render;
+window.ready = Promise.all([...document.fonts].map(f => f.load())).then(() => document.fonts.ready)
+  .then(() => { measure(); render(0); return true; });
+// Opened by hand: play it.
+if (!q.has("frames")) {
+  const t0 = performance.now();
+  window.ready.then(() => { const tick = () => { render(performance.now() - t0); requestAnimationFrame(tick); }; tick(); });
+}
+</script>
+</body>
+</html>
