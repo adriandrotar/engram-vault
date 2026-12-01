@@ -1,6 +1,6 @@
 # Engram
 
-Send anything to your own Telegram bot and it lands in your notes vault.
+**Send anything to your own Telegram bot and it lands in your notes vault.**
 
 ![A phone chat with an Engram bot beside a notes vault. A typed thought becomes a note in inbox/; a voice note is
 saved with its transcript; a YouTube link becomes a note with the video's title, channel and length, its captions
